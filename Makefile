@@ -9,8 +9,11 @@ PLATFORM_TARGETS := \
 .PHONY: npm_install website_dev website_build website_preview www_lint www_lint_fix www_test
 .NOTPARALLEL: build_all build_release
 
+VERSION ?=
+LDFLAGS := -s -w $(if $(VERSION),-X github.com/AlexxIT/go2rtc/internal/app.buildVersion=$(VERSION))
+
 build:
-	go build -ldflags="-s -w" -trimpath
+	go build -ldflags="$(LDFLAGS)" -trimpath
 
 run:
 	go run .
@@ -30,7 +33,7 @@ test_race_windows:
 
 define BUILD_BIN
 build_$(1):
-	CGO_ENABLED=0 GOOS=$(2) GOARCH=$(3) GOARM=$(4) go build -ldflags="-s -w" -trimpath -o $(5)
+	CGO_ENABLED=0 GOOS=$(2) GOARCH=$(3) GOARM=$(4) go build -ldflags="$(LDFLAGS)" -trimpath -o $(5)
 endef
 
 $(eval $(call BUILD_BIN,linux_amd64,linux,amd64,,go2rtc_linux_amd64))

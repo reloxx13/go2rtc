@@ -38,7 +38,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends upx-ucl
 
       - name: Build release assets
-        run: make build_release
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: make build_release VERSION="${TAG#v}"
+
+      - name: Verify embedded version
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          out=$(./go2rtc_linux_amd64 -version 2>&1)
+          echo "$out"
+          echo "$out" | grep -F "go2rtc version ${TAG#v} "
 
       - name: Create GitHub Release
         env:

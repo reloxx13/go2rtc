@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	Version    string
-	Modules    []string
+	Version      string
+	buildVersion string
+	Modules      []string
 	UserAgent  string
 	ConfigPath string
 	Output     string
@@ -125,12 +126,16 @@ func readRevisionTime() (revision, vcsTime string) {
 		// Check version from -buildvcs info
 		// Format for tagged version : v1.9.13
 		// Format for modified code:   v1.9.14-0.20251215184105-753d6617ab58+dirty
-		if info.Main.Version != "v"+Version {
+		if buildVersion != "" {
+			Version = buildVersion
+		} else if info.Main.Version != "v"+Version {
 			// Format: 1.9.13+dev.753d661[.dirty]
 			// Compatible with "awesomeversion" and "packaging.version" from python.
 			// Version will be larger than the previous release, but smaller than the next release.
 			Version += "+dev." + revision
 		}
+	} else if buildVersion != "" {
+		Version = buildVersion
 	}
 	return
 }
