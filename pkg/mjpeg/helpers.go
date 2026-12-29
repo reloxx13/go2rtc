@@ -79,13 +79,13 @@ func Encoder(codec *core.Codec, skipEmpty int, handler core.HandlerFunc) core.Ha
 const dhtSize = 432 // known size for 4 default tables
 
 func InjectDHT(b []byte) []byte {
-	if bytes.Index(b, []byte{0xFF, markerDHT}) > 0 {
-		return b // already exist
-	}
-
 	i := bytes.Index(b, []byte{0xFF, markerSOS})
 	if i < 0 {
 		return b
+	}
+
+	if bytes.Index(b[:i], []byte{0xFF, markerDHT}) >= 0 {
+		return b // already exist
 	}
 
 	dht := make([]byte, 0, dhtSize)

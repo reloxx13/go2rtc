@@ -21,7 +21,9 @@ func Listen(network, address string) (net.Listener, error) {
 			return ln, nil
 		}
 
-		time.Sleep(time.Millisecond * 500)
+		if i < 9 {
+			time.Sleep(time.Millisecond * 500)
+		}
 	}
 
 	return nil, err

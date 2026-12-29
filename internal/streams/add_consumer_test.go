@@ -9,7 +9,6 @@ import (
 
 	"github.com/AlexxIT/go2rtc/pkg/core"
 	"github.com/AlexxIT/go2rtc/pkg/probe"
-	"github.com/stretchr/testify/require"
 )
 
 type testProducer struct {
@@ -230,7 +229,9 @@ func TestFormatError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := formatError(consMedias, tt.prodMedias, tt.prodErrors)
-			require.EqualError(t, err, tt.expected)
+			if err == nil || err.Error() != tt.expected {
+				t.Fatalf("formatError() = %v, want %q", err, tt.expected)
+			}
 		})
 	}
 }

@@ -31,11 +31,15 @@ func TestConsumerHuffmanTables(t *testing.T) {
 	// An APP1 header other than Exif, which FixJPEG would re-encode.
 	unknownHeader := append([]byte{0xFF, markerSOI, 0xFF, 0xE1, 0, 8, 'O', 'T', 'H', 'E', 'R', 0}, encoded[2:]...)
 
+	// Trailing DHT marker bytes after SOS must not suppress header injection.
+	withoutDHTWithTrailingMarker := append(bytes.Clone(withoutDHT), 0xFF, markerDHT)
+
 	tests := []struct {
 		name        string
 		frame, want []byte
 	}{
 		{"adds missing tables", withoutDHT, InjectDHT(withoutDHT)},
+		{"ignores dht marker after sos", withoutDHTWithTrailingMarker, InjectDHT(withoutDHTWithTrailingMarker)},
 		{"keeps existing tables", encoded, encoded},
 		{"keeps unknown header", unknownHeader, unknownHeader},
 	}

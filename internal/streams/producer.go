@@ -148,9 +148,10 @@ func (p *Producer) Dial() error {
 
 		conn, err := GetProducer(p.source())
 		if p.isStopping() {
-			if conn != nil {
+			if err == nil && conn != nil {
 				_ = conn.Stop()
 			}
+			call.err = errShuttingDown
 			return errShuttingDown
 		}
 		if err != nil {
