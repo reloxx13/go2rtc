@@ -163,7 +163,6 @@ func (s *Stream) addConsumer(cons core.Consumer, consMedias []*core.Media, isNew
 }
 
 func formatError(consMedias, prodMedias []*core.Media, prodErrors []error) error {
-	// 1. Return errors if any not nil
 	var text string
 
 	for _, err := range prodErrors {
@@ -172,11 +171,8 @@ func formatError(consMedias, prodMedias []*core.Media, prodErrors []error) error
 		}
 	}
 
-	if len(text) != 0 {
-		return errors.New("streams: " + text)
-	}
-
-	// 2. Return "codecs not matched"
+	// Producers that dialed but did not match are the more useful reason, and
+	// must not be hidden by the dial error of another producer.
 	if prodMedias != nil {
 		var prod, cons string
 
@@ -196,10 +192,17 @@ func formatError(consMedias, prodMedias []*core.Media, prodErrors []error) error
 			}
 		}
 
-		return errors.New("streams: codecs not matched: " + prod + " => " + cons)
+		mismatch := "codecs not matched: " + prod + " => " + cons
+		if len(text) != 0 {
+			return errors.New("streams: " + mismatch + "; " + text)
+		}
+		return errors.New("streams: " + mismatch)
 	}
 
-	// 3. Return unknown error
+	if len(text) != 0 {
+		return errors.New("streams: " + text)
+	}
+
 	return errors.New("streams: unknown error")
 }
 
