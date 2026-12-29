@@ -138,6 +138,7 @@ func apiPreload(w http.ResponseWriter, r *http.Request) {
 
 	query := r.URL.Query()
 	src := query.Get("src")
+	persist := query.Get("persist") != "false"
 
 	switch r.Method {
 	case "PUT":
@@ -157,8 +158,10 @@ func apiPreload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if err := app.PatchConfig([]string{"preload", src}, rawQuery); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+		if persist {
+			if err := app.PatchConfig([]string{"preload", src}, rawQuery); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 		}
 
 	case "DELETE":
@@ -167,8 +170,10 @@ func apiPreload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if err := app.PatchConfig([]string{"preload", src}, nil); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+		if persist {
+			if err := app.PatchConfig([]string{"preload", src}, nil); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
 		}
 
 	default:

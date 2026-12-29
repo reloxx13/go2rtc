@@ -79,22 +79,55 @@ func Encoder(codec *core.Codec, skipEmpty int, handler core.HandlerFunc) core.Ha
 const dhtSize = 432 // known size for 4 default tables
 
 func InjectDHT(b []byte) []byte {
-	i := bytes.Index(b, []byte{0xFF, markerSOS})
-	if i < 0 {
+	if len(b) < 4 || b[0] != 0xFF || b[1] != markerSOI {
 		return b
 	}
 
-	if bytes.Index(b[:i], []byte{0xFF, markerDHT}) >= 0 {
-		return b // already exist
+	i := 2
+	for i < len(b) {
+		if b[i] != 0xFF {
+			return b
+		}
+		for i < len(b) && b[i] == 0xFF {
+			i++
+		}
+		if i >= len(b) {
+			return b
+		}
+		marker := b[i]
+		i++
+
+		switch marker {
+		case 0x00, markerEOI, 0x01:
+			return b
+		case markerDHT:
+			return b // already exists
+		case markerSOS:
+			sos := i - 2
+			dht := make([]byte, 0, dhtSize)
+			dht = MakeHuffmanHeaders(dht)
+
+			tmp := make([]byte, len(b)+dhtSize)
+			copy(tmp, b[:sos])
+			copy(tmp[sos:], dht)
+			copy(tmp[sos+dhtSize:], b[sos:])
+
+			return tmp
+		}
+
+		if (marker >= 0xD0 && marker <= 0xD7) || marker == markerSOI {
+			continue
+		}
+
+		if i+2 > len(b) {
+			return b
+		}
+		segLen := int(b[i])<<8 | int(b[i+1])
+		if segLen < 2 || i+segLen > len(b) {
+			return b
+		}
+		i += segLen
 	}
 
-	dht := make([]byte, 0, dhtSize)
-	dht = MakeHuffmanHeaders(dht)
-
-	tmp := make([]byte, len(b)+dhtSize)
-	copy(tmp, b[:i])
-	copy(tmp[i:], dht)
-	copy(tmp[i+dhtSize:], b[i:])
-
-	return tmp
+	return b
 }

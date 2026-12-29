@@ -121,3 +121,50 @@ func TestAPISchemesNoDuplicates(t *testing.T) {
 		t.Fatalf("schemes = %v, want %v", schemes, want)
 	}
 }
+
+func TestAPIPreloadPersistFalse(t *testing.T) {
+	resetTestStreams(t)
+	HandleFunc("preloadtest", func(string) (core.Producer, error) {
+		return newReconnectTestProducer(), nil
+	})
+	t.Cleanup(func() { _ = DelPreload("cam") })
+	New("cam", "preloadtest:cam")
+
+	oldPath := app.ConfigPath
+	cfgPath := filepath.Join(t.TempDir(), "go2rtc.yaml")
+	app.ConfigPath = cfgPath
+	t.Cleanup(func() { app.ConfigPath = oldPath })
+	if err := os.WriteFile(cfgPath, []byte("streams:\n  cam: preloadtest:cam\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := httptest.NewRecorder()
+	apiPreload(w, httptest.NewRequest(http.MethodPut, "/api/preload?src=cam&video&persist=false", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d, body = %s", w.Code, w.Body)
+	}
+	if _, ok := GetPreloads()["cam"]; !ok {
+		t.Fatal("expected preload to be registered in memory")
+	}
+
+	w = httptest.NewRecorder()
+	apiPreload(w, httptest.NewRequest(http.MethodDelete, "/api/preload?src=cam&persist=false", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("DELETE status = %d, body = %s", w.Code, w.Body)
+	}
+	if _, ok := GetPreloads()["cam"]; ok {
+		t.Fatal("expected preload to be removed from memory")
+	}
+
+	after, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatalf("config was modified:\n%s", after)
+	}
+}

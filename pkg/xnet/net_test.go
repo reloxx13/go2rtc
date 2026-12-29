@@ -23,3 +23,15 @@ func TestListen(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestListenErrorNoTrailingSleep(t *testing.T) {
+	started := time.Now()
+	ln, err := Listen("tcp", "127.0.0.1:99999")
+	if err == nil {
+		_ = ln.Close()
+		t.Fatal("expected error for invalid port")
+	}
+	if elapsed := time.Since(started); elapsed >= 4900*time.Millisecond {
+		t.Fatalf("Listen took %v, expected no trailing sleep after final attempt", elapsed)
+	}
+}

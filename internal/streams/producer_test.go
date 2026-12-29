@@ -882,39 +882,38 @@ func TestProducerReconnectZeroTracksBacksOffInsteadOfResettingRetry(t *testing.T
 func TestDialShutdownTypedNilAndWaiters(t *testing.T) {
 	resetTestStreams(t)
 
-	started := make(chan struct{})
-	release := make(chan struct{})
-	HandleFunc("shutdownnil", func(string) (core.Producer, error) {
-		close(started)
-		<-release
-		var conn *backchannelTestProducer
-		return conn, errors.New("dial aborted")
+	synctest.Test(t, func(t *testing.T) {
+		started := make(chan struct{})
+		release := make(chan struct{})
+		HandleFunc("shutdownnil", func(string) (core.Producer, error) {
+			close(started)
+			<-release
+			var conn *backchannelTestProducer
+			return conn, errors.New("dial aborted")
+		})
+
+		p := NewProducer("shutdownnil:camera")
+		first := make(chan error, 1)
+		second := make(chan error, 1)
+		go func() {
+			first <- p.Dial()
+		}()
+		<-started
+
+		// Block the second consumer on call.done before stopping.
+		go func() {
+			second <- p.Dial()
+		}()
+		synctest.Wait()
+
+		p.stopping.Store(true)
+		close(release)
+
+		if err := <-first; err != errShuttingDown {
+			t.Fatalf("first Dial() = %v, want %v", err, errShuttingDown)
+		}
+		if err := <-second; err != errShuttingDown {
+			t.Fatalf("second Dial() = %v, want %v", err, errShuttingDown)
+		}
 	})
-
-	p := NewProducer("shutdownnil:camera")
-	first := make(chan error, 1)
-	second := make(chan error, 1)
-	go func() {
-		first <- p.Dial()
-	}()
-	<-started
-
-	// Queue a waiting consumer before stopping so it shares the shutdown error.
-	go func() {
-		second <- p.Dial()
-	}()
-	for p.dialing.Load() == nil {
-		time.Sleep(time.Millisecond)
-	}
-	time.Sleep(5 * time.Millisecond)
-
-	p.stopping.Store(true)
-	close(release)
-
-	if err := <-first; err != errShuttingDown {
-		t.Fatalf("first Dial() = %v, want %v", err, errShuttingDown)
-	}
-	if err := <-second; err != errShuttingDown {
-		t.Fatalf("second Dial() = %v, want %v", err, errShuttingDown)
-	}
 }

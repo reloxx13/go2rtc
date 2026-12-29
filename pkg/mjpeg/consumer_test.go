@@ -34,12 +34,20 @@ func TestConsumerHuffmanTables(t *testing.T) {
 	// Trailing DHT marker bytes after SOS must not suppress header injection.
 	withoutDHTWithTrailingMarker := append(bytes.Clone(withoutDHT), 0xFF, markerDHT)
 
+	// APP1 payload containing fake SOS and DHT marker bytes must be skipped intact.
+	app1Payload := []byte{'O', 'T', 'H', 'E', 'R', 0, 0xFF, markerSOS, 0xFF, markerDHT}
+	app1SegLen := len(app1Payload) + 2
+	app1 := []byte{0xFF, 0xE1, byte(app1SegLen >> 8), byte(app1SegLen)}
+	app1 = append(app1, app1Payload...)
+	withoutDHTWithFakeMarkers := append(append([]byte{0xFF, markerSOI}, app1...), withoutDHT[2:]...)
+
 	tests := []struct {
 		name        string
 		frame, want []byte
 	}{
 		{"adds missing tables", withoutDHT, InjectDHT(withoutDHT)},
 		{"ignores dht marker after sos", withoutDHTWithTrailingMarker, InjectDHT(withoutDHTWithTrailingMarker)},
+		{"skips fake markers in app1", withoutDHTWithFakeMarkers, InjectDHT(withoutDHTWithFakeMarkers)},
 		{"keeps existing tables", encoded, encoded},
 		{"keeps unknown header", unknownHeader, unknownHeader},
 	}
