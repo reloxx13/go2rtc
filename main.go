@@ -117,6 +117,7 @@ func main() {
 		{"srtp", srtp.Init},
 		// Start
 		{"", streams.Start},
+		{"api", api.Start}, // listen after all modules and streams are registered
 	}
 
 	for _, m := range modules {
